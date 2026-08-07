@@ -164,6 +164,8 @@ aws cloudformation create-stack \
     ParameterKey=TelegramChatId,ParameterValue=${TELEGRAM_CHAT_ID} \
   --capabilities CAPABILITY_IAM
 
+# Wait 5 minute for lambda deploy
+
 # Trigger the function
 aws lambda invoke \
   --no-cli-pager \

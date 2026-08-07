@@ -28,16 +28,17 @@ Resources:
       Code:
         ImageUri: !Ref ImageUri
       Role: !GetAtt LambdaExecutionRole.Arn
-      Timeout: 120
-      MemorySize: 768
+      Timeout: 180
+      MemorySize: 1024
       Architectures:
         - x86_64
       ImageConfig:
         Command:
-          - "index.handler"
+          - "dist/function/index.handler"
         EntryPoint:
-          - "/usr/local/lib/node_modules/aws-lambda-ric/bin/index.mjs"
-        WorkingDirectory: "/app/dist/function"
+          - "node"
+          - "/usr/local/lib/node_modules/aws-lambda-ric/index.mjs"
+        WorkingDirectory: "/var/task"
       Environment:
         Variables:
           HEADLESS: "true"
@@ -46,6 +47,7 @@ Resources:
           TELEGRAM_ENABLED: !Ref TelegramEnabled
           TELEGRAM_CHAT_ID: !Ref TelegramChatId
           NODE_DEBUG: ""
+          SCREENSHOT_S3_BUCKET: !Ref ScreenshotBucket
       LoggingConfig:
         LogGroup: !Ref MayohrAutoPunchLogGroup
 
@@ -77,6 +79,15 @@ Resources:
                   - ssm:GetParameter
                 Resource:
                   - !Sub arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/mayohr-auto-punch/*
+        - PolicyName: S3ScreenshotAccess
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action:
+                  - s3:PutObject
+                Resource:
+                  - !Sub "arn:aws:s3:::mayohr-auto-punch-screenshots-${AWS::AccountId}/screenshots/*"
         - PolicyName: CloudWatchLogsAccess
           PolicyDocument:
             Version: "2012-10-17"
@@ -89,192 +100,50 @@ Resources:
                 Resource:
                   - !Sub "arn:aws:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/mayohr-auto-punch:*"
 
-  MonMorningPunchRule:
+  ScreenshotBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub "mayohr-auto-punch-screenshots-${AWS::AccountId}"
+      LifecycleConfiguration:
+        Rules:
+          - Id: DeleteOldScreenshots
+            Status: Enabled
+            ExpirationInDays: 7
+
+  MorningPunchRule:
     Type: AWS::Events::Rule
     Properties:
-      Name: mayohr-mon-morning-punch
-      Description: "Trigger morning punch at 9:18 AM on Monday"
-      ScheduleExpression: "cron(18 1 ? * MON *)" # UTC 1:18 = GMT+8 9:18
+      Name: mayohr-morning-punch
+      Description: "Trigger morning punch at 9:00 AM on weekdays"
+      ScheduleExpression: "cron(0 1 ? * MON-FRI *)" # UTC 1:00 = GMT+8 9:00
       State: ENABLED
       Targets:
         - Arn: !GetAtt MayohrAutoPunchFunction.Arn
-          Id: MonMorningPunchTarget
+          Id: MorningPunchTarget
 
-  MonEveningPunchRule:
+  EveningPunchRule:
     Type: AWS::Events::Rule
     Properties:
-      Name: mayohr-mon-evening-punch
-      Description: "Trigger evening punch at 6:21 PM on Monday"
-      ScheduleExpression: "cron(21 10 ? * MON *)" # UTC 10:21 = GMT+8 18:21
+      Name: mayohr-evening-punch
+      Description: "Trigger evening punch at 6:05 PM on weekdays"
+      ScheduleExpression: "cron(5 10 ? * MON-FRI *)" # UTC 10:05 = GMT+8 18:05
       State: ENABLED
       Targets:
         - Arn: !GetAtt MayohrAutoPunchFunction.Arn
-          Id: MonEveningPunchTarget
+          Id: EveningPunchTarget
 
-  TueMorningPunchRule:
-    Type: AWS::Events::Rule
-    Properties:
-      Name: mayohr-tue-morning-punch
-      Description: "Trigger morning punch at 9:21 AM on Tuesday"
-      ScheduleExpression: "cron(21 1 ? * TUE *)" # UTC 1:21 = GMT+8 9:21
-      State: ENABLED
-      Targets:
-        - Arn: !GetAtt MayohrAutoPunchFunction.Arn
-          Id: TueMorningPunchTarget
-
-  TueEveningPunchRule:
-    Type: AWS::Events::Rule
-    Properties:
-      Name: mayohr-tue-evening-punch
-      Description: "Trigger evening punch at 6:24 PM on Tuesday"
-      ScheduleExpression: "cron(24 10 ? * TUE *)" # UTC 10:24 = GMT+8 18:24
-      State: ENABLED
-      Targets:
-        - Arn: !GetAtt MayohrAutoPunchFunction.Arn
-          Id: TueEveningPunchTarget
-
-  WedMorningPunchRule:
-    Type: AWS::Events::Rule
-    Properties:
-      Name: mayohr-wed-morning-punch
-      Description: "Trigger morning punch at 9:16 AM on Wednesday"
-      ScheduleExpression: "cron(16 1 ? * WED *)" # UTC 1:16 = GMT+8 9:16
-      State: ENABLED
-      Targets:
-        - Arn: !GetAtt MayohrAutoPunchFunction.Arn
-          Id: WedMorningPunchTarget
-
-  WedEveningPunchRule:
-    Type: AWS::Events::Rule
-    Properties:
-      Name: mayohr-wed-evening-punch
-      Description: "Trigger evening punch at 6:19 PM on Wednesday"
-      ScheduleExpression: "cron(19 10 ? * WED *)" # UTC 10:19 = GMT+8 18:19
-      State: ENABLED
-      Targets:
-        - Arn: !GetAtt MayohrAutoPunchFunction.Arn
-          Id: WedEveningPunchTarget
-
-  ThuMorningPunchRule:
-    Type: AWS::Events::Rule
-    Properties:
-      Name: mayohr-thu-morning-punch
-      Description: "Trigger morning punch at 9:15 AM on Thursday"
-      ScheduleExpression: "cron(15 1 ? * THU *)" # UTC 1:15 = GMT+8 9:15
-      State: ENABLED
-      Targets:
-        - Arn: !GetAtt MayohrAutoPunchFunction.Arn
-          Id: ThuMorningPunchTarget
-
-  ThuEveningPunchRule:
-    Type: AWS::Events::Rule
-    Properties:
-      Name: mayohr-thu-evening-punch
-      Description: "Trigger evening punch at 6:18 PM on Thursday"
-      ScheduleExpression: "cron(18 10 ? * THU *)" # UTC 10:18 = GMT+8 18:18
-      State: ENABLED
-      Targets:
-        - Arn: !GetAtt MayohrAutoPunchFunction.Arn
-          Id: ThuEveningPunchTarget
-
-  FriMorningPunchRule:
-    Type: AWS::Events::Rule
-    Properties:
-      Name: mayohr-fri-morning-punch
-      Description: "Trigger morning punch at 9:17 AM on Friday"
-      ScheduleExpression: "cron(17 1 ? * FRI *)" # UTC 1:17 = GMT+8 9:17
-      State: ENABLED
-      Targets:
-        - Arn: !GetAtt MayohrAutoPunchFunction.Arn
-          Id: FriMorningPunchTarget
-
-  FriEveningPunchRule:
-    Type: AWS::Events::Rule
-    Properties:
-      Name: mayohr-fri-evening-punch
-      Description: "Trigger evening punch at 6:23 PM on Friday"
-      ScheduleExpression: "cron(23 10 ? * FRI *)" # UTC 10:23 = GMT+8 18:23
-      State: ENABLED
-      Targets:
-        - Arn: !GetAtt MayohrAutoPunchFunction.Arn
-          Id: FriEveningPunchTarget
-
-  MonMorningPunchPermission:
+  MorningPunchPermission:
     Type: AWS::Lambda::Permission
     Properties:
       FunctionName: !Ref MayohrAutoPunchFunction
       Action: "lambda:InvokeFunction"
       Principal: "events.amazonaws.com"
-      SourceArn: !GetAtt MonMorningPunchRule.Arn
+      SourceArn: !GetAtt MorningPunchRule.Arn
 
-  MonEveningPunchPermission:
+  EveningPunchPermission:
     Type: AWS::Lambda::Permission
     Properties:
       FunctionName: !Ref MayohrAutoPunchFunction
       Action: "lambda:InvokeFunction"
       Principal: "events.amazonaws.com"
-      SourceArn: !GetAtt MonEveningPunchRule.Arn
-
-  TueMorningPunchPermission:
-    Type: AWS::Lambda::Permission
-    Properties:
-      FunctionName: !Ref MayohrAutoPunchFunction
-      Action: "lambda:InvokeFunction"
-      Principal: "events.amazonaws.com"
-      SourceArn: !GetAtt TueMorningPunchRule.Arn
-
-  TueEveningPunchPermission:
-    Type: AWS::Lambda::Permission
-    Properties:
-      FunctionName: !Ref MayohrAutoPunchFunction
-      Action: "lambda:InvokeFunction"
-      Principal: "events.amazonaws.com"
-      SourceArn: !GetAtt TueEveningPunchRule.Arn
-
-  WedMorningPunchPermission:
-    Type: AWS::Lambda::Permission
-    Properties:
-      FunctionName: !Ref MayohrAutoPunchFunction
-      Action: "lambda:InvokeFunction"
-      Principal: "events.amazonaws.com"
-      SourceArn: !GetAtt WedMorningPunchRule.Arn
-
-  WedEveningPunchPermission:
-    Type: AWS::Lambda::Permission
-    Properties:
-      FunctionName: !Ref MayohrAutoPunchFunction
-      Action: "lambda:InvokeFunction"
-      Principal: "events.amazonaws.com"
-      SourceArn: !GetAtt WedEveningPunchRule.Arn
-
-  ThuMorningPunchPermission:
-    Type: AWS::Lambda::Permission
-    Properties:
-      FunctionName: !Ref MayohrAutoPunchFunction
-      Action: "lambda:InvokeFunction"
-      Principal: "events.amazonaws.com"
-      SourceArn: !GetAtt ThuMorningPunchRule.Arn
-
-  ThuEveningPunchPermission:
-    Type: AWS::Lambda::Permission
-    Properties:
-      FunctionName: !Ref MayohrAutoPunchFunction
-      Action: "lambda:InvokeFunction"
-      Principal: "events.amazonaws.com"
-      SourceArn: !GetAtt ThuEveningPunchRule.Arn
-
-  FriMorningPunchPermission:
-    Type: AWS::Lambda::Permission
-    Properties:
-      FunctionName: !Ref MayohrAutoPunchFunction
-      Action: "lambda:InvokeFunction"
-      Principal: "events.amazonaws.com"
-      SourceArn: !GetAtt FriMorningPunchRule.Arn
-
-  FriEveningPunchPermission:
-    Type: AWS::Lambda::Permission
-    Properties:
-      FunctionName: !Ref MayohrAutoPunchFunction
-      Action: "lambda:InvokeFunction"
-      Principal: "events.amazonaws.com"
-      SourceArn: !GetAtt FriEveningPunchRule.Arn
+      SourceArn: !GetAtt EveningPunchRule.Arn
