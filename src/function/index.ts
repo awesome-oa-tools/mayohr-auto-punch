@@ -19,6 +19,7 @@ async function getParameter(name: string): Promise<string> {
 export const handler = async (event: any, context: any) => {
   console.info(`mayohr-auto-punch v${version}`);
   let mayohrService = null;
+  let notifier: Notifier | null = null;
   try {
 
     const [msPassword, msToptSecret, telegramBotToken] = await Promise.all([
@@ -40,7 +41,7 @@ export const handler = async (event: any, context: any) => {
       telegramBotToken,
       process.env.TELEGRAM_CHAT_ID
     );
-    const notifier = new Notifier(telegramService);
+    notifier = new Notifier(telegramService);
 
     // Check if today is a holiday
     const today = new Date();
@@ -86,6 +87,17 @@ export const handler = async (event: any, context: any) => {
     };
   } catch (error) {
     console.error("Error:", error);
+
+    // 失敗也要通知，否則排程壞掉不會有人發現
+    try {
+      await notifier?.error(
+        "打卡過程發生錯誤",
+        error instanceof Error ? error.message : String(error)
+      );
+    } catch (notifyError) {
+      console.error("失敗通知發送失敗:", notifyError);
+    }
+
     return {
       statusCode: 500,
       body: JSON.stringify({
