@@ -202,13 +202,10 @@ export class MayohrService {
       // 送出
       await this.page.click("input#idSubmit_SAOTCC_Continue");
 
-      // 是否保持登入
+      // 處理驗證後的攔截頁，並等待導回 Mayohr
       await new Promise((resolve) => setTimeout(resolve, 4 * this.delay));
-      await this.page.waitForSelector("input#idBtn_Back");
-      await this.page.click("input#idBtn_Back");
-
-      // 等待登入完成
-      await this.page.waitForNavigation();
+      await this.handlePostLoginPrompts();
+      await this.waitForMayohrSession();
 
       return true;
     } catch (error) {
@@ -221,6 +218,111 @@ export class MayohrService {
       }
       return false;
     }
+  }
+
+  /**
+   * 處理 MFA 驗證成功後、導回 Mayohr 之前可能出現的微軟攔截頁。
+   * 目前已知兩種，出現與否與順序都不固定：
+   *   1.「Let's keep your account secure」要求註冊其他驗證方式 -> 點 Not now
+   *   2.「Stay signed in?」是否保持登入 -> 點 No
+   */
+  private async handlePostLoginPrompts(): Promise<void> {
+    if (!this.page) throw new Error("Browser not initialized");
+
+    const deadline = Date.now() + 60000;
+
+    while (Date.now() < deadline) {
+      // 離開微軟登入頁就代表攔截頁都過了
+      if (!this.page.url().includes("login.microsoftonline.com")) return;
+
+      let handled: string | null = null;
+      try {
+        handled = await this.page.evaluate(() => {
+          const text = document.body?.innerText || "";
+
+          const labelOf = (el: Element) =>
+            ((el as HTMLInputElement).value || el.textContent || "").trim();
+          const candidates = () =>
+            Array.from(
+              document.querySelectorAll<HTMLElement>(
+                "a, button, input[type=button], input[type=submit]"
+              )
+            );
+          const clickIncluding = (keywords: string[]) => {
+            const target = candidates().find((el) =>
+              keywords.some((k) => labelOf(el).includes(k))
+            );
+            if (target) { target.click(); return true; }
+            return false;
+          };
+          const clickExactly = (labels: string[]) => {
+            const target = candidates().find((el) => labels.includes(labelOf(el)));
+            if (target) { target.click(); return true; }
+            return false;
+          };
+
+          // 1.「讓我們保護您的帳戶安全」要求註冊其他驗證方式。
+          //    這個連結有穩定的 id，優先用它，文字比對只當備援
+          const skipLink = document.querySelector<HTMLElement>(
+            "#skipMfaRegistrationLink, a[href*='skipmfaregistration']"
+          );
+          if (skipLink) { skipLink.click(); return "skip-mfa-registration"; }
+
+          if (
+            text.includes("Let's keep your account secure") ||
+            text.includes("More information required") ||
+            text.includes("讓我們保護您的帳戶安全") ||
+            text.includes("需要更多資訊")
+          ) {
+            if (clickIncluding(["現在不要", "Not now", "Skip for now", "稍後再說", "暫時略過"])) {
+              return "skip-mfa-registration";
+            }
+          }
+
+          // 2. 是否保持登入（優先用舊版 selector，找不到才用文字精準比對）
+          if (
+            text.includes("Stay signed in?") ||
+            text.includes("保持登入") ||
+            text.includes("繼續登入") ||
+            document.querySelector("input#idBtn_Back")
+          ) {
+            const no = document.querySelector<HTMLElement>("input#idBtn_Back");
+            if (no) { no.click(); return "decline-stay-signed-in"; }
+            if (clickExactly(["No", "否"])) return "decline-stay-signed-in";
+          }
+
+          return null;
+        });
+      } catch {
+        // 頁面正在換頁時 evaluate 會失敗，下一輪重試即可
+      }
+
+      if (handled) {
+        logger.info(`處理登入攔截頁: ${handled}`);
+        await this.page
+          .waitForNavigation({ waitUntil: "networkidle2", timeout: 30000 })
+          .catch(() => undefined);
+      } else {
+        await new Promise((resolve) => setTimeout(resolve, this.delay));
+      }
+    }
+
+    logger.warn("等待離開微軟登入頁逾時");
+    await captureAndUploadScreenshot(this.page, "login-prompt-stuck");
+  }
+
+  /**
+   * 等待 SSO 導回 Mayohr 並拿到 session cookie，punchByApi 需要這個 cookie
+   */
+  private async waitForMayohrSession(timeoutMs: number = 30000): Promise<void> {
+    const deadline = Date.now() + timeoutMs;
+
+    while (Date.now() < deadline) {
+      if (await this.getSessionCookie()) return;
+      await new Promise((resolve) => setTimeout(resolve, this.delay));
+    }
+
+    logger.warn("等待 Mayohr session cookie 逾時，改由後續流程處理");
   }
 
   async punch(): Promise<boolean> {
