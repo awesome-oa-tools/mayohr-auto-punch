@@ -55,7 +55,7 @@ Resources:
     Type: AWS::Logs::LogGroup
     Properties:
       LogGroupName: !Sub "/aws/lambda/mayohr-auto-punch"
-      RetentionInDays: 5
+      RetentionInDays: 30
 
   LambdaExecutionRole:
     Type: AWS::IAM::Role
