@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.2.3](https://github.com/awesome-oa-tools/mayohr-auto-punch/compare/1.2.2...1.2.3) (2026-09-21)
+
+
+### Bug Fixes
+
+* handle Microsoft post-MFA interstitial pages during login ([ddd1d99](https://github.com/awesome-oa-tools/mayohr-auto-punch/commit/ddd1d99a01acc5c3856a725ac93a83d3f2a4a109)), closes [#skipMfaRegistrationLink](https://github.com/awesome-oa-tools/mayohr-auto-punch/issues/skipMfaRegistrationLink) [input#idBtn_Back](https://github.com/input/issues/idBtn_Back)
+* notify via Telegram when Lambda punch fails ([f5fb7c7](https://github.com/awesome-oa-tools/mayohr-auto-punch/commit/f5fb7c7b7b165e9d9faebe3f5a496b852e3f9082))
+
 ## [1.2.2](https://github.com/awesome-oa-tools/mayohr-auto-punch/compare/1.2.1...1.2.2) (2026-04-10)
 
 
