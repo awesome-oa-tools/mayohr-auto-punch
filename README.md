@@ -112,20 +112,31 @@ It exits with status 1 when the punch fails, after it notified.
 
 ## Schedule with systemd (Linux)
 
-`init/systemd` has a user service and a timer that punch at **09:00 and 18:05,
-Monday to Friday, Taipei time**. On the machine itself:
+`init/systemd` has a user service and two timers: punch in at a random time
+between **09:00 and 09:05**, and out between **18:05 and 18:10**, Monday to
+Friday, Taipei time. On the machine itself:
 
 ```bash
 make install                                   # ~/.local/bin/mayohr-punch and the units
-systemctl --user enable --now mayohr-auto-punch.timer
+systemctl --user enable --now mayohr-auto-punch-morning.timer mayohr-auto-punch-evening.timer
 loginctl enable-linger "$USER"                 # run without a login session
 ```
 
-Or from another machine: `make deploy HOST=myserver`, then enable the timer
-there. Check it with:
+Or from another machine: `make deploy HOST=myserver`, then enable the timers
+there. To move a window, override the timer; `make deploy` keeps the override:
 
 ```bash
-systemctl --user list-timers mayohr-auto-punch.timer
+systemctl --user edit mayohr-auto-punch-morning.timer
+# [Timer]
+# OnCalendar=
+# OnCalendar=Mon..Fri 09:18 Asia/Taipei
+# RandomizedDelaySec=5min        # 09:18 to 09:23
+```
+
+Check it with:
+
+```bash
+systemctl --user list-timers 'mayohr-auto-punch-*'
 journalctl --user -u mayohr-auto-punch -n 100
 systemctl --user start mayohr-auto-punch.service   # punch now
 ```
@@ -133,8 +144,14 @@ systemctl --user start mayohr-auto-punch.service   # punch now
 A run that the machine missed while it was off is not caught up, so a morning
 punch never turns into an afternoon punch-out.
 
-With cron instead: `0 9 * * 1-5 $HOME/.local/bin/mayohr-punch >> $HOME/.mayohr-auto-punch/punch.log 2>&1`
-(and `5 18 * * 1-5` for the evening). cron's `PATH` must reach `rbw`.
+With cron instead, add the random delay yourself (`%` must be escaped in a
+crontab, and cron's `PATH` must reach `rbw`):
+
+```
+PATH=/home/me/.local/bin:/usr/local/bin:/usr/bin:/bin
+0 9 * * 1-5  bash -c 'sleep $((RANDOM \% 300)); exec mayohr-punch' >> $HOME/.mayohr-auto-punch/punch.log 2>&1
+5 18 * * 1-5 bash -c 'sleep $((RANDOM \% 300)); exec mayohr-punch' >> $HOME/.mayohr-auto-punch/punch.log 2>&1
+```
 
 ## Run with Docker
 
@@ -222,7 +239,7 @@ pkg/mayohr             the login and the punch (chromedp)
 pkg/notify             Telegram and Teams
 pkg/totp               RFC 6238 codes
 build/package          Dockerfile
-init/systemd           service and timer
+init/systemd           service and timers
 ```
 
 ```bash

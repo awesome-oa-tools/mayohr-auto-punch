@@ -25,11 +25,13 @@ docker:
 	docker build -f build/package/Dockerfile --build-arg VERSION=$(VERSION) -t $(IMAGE):$(VERSION) .
 
 # Install the binary and the systemd user units for this user. It does not
-# enable the timer: run 'systemctl --user enable --now mayohr-auto-punch.timer'.
+# enable the timers: run
+# 'systemctl --user enable --now mayohr-auto-punch-morning.timer mayohr-auto-punch-evening.timer'.
 install: build
 	install -D -m 755 $(BIN) $(HOME)/.local/bin/mayohr-punch
 	install -D -m 644 init/systemd/mayohr-auto-punch.service $(UNIT_DIR)/mayohr-auto-punch.service
-	install -D -m 644 init/systemd/mayohr-auto-punch.timer $(UNIT_DIR)/mayohr-auto-punch.timer
+	install -D -m 644 init/systemd/mayohr-auto-punch-morning.timer $(UNIT_DIR)/mayohr-auto-punch-morning.timer
+	install -D -m 644 init/systemd/mayohr-auto-punch-evening.timer $(UNIT_DIR)/mayohr-auto-punch-evening.timer
 	systemctl --user daemon-reload
 
 # The same on another Linux amd64 machine over ssh: make deploy HOST=build02
@@ -38,7 +40,7 @@ deploy:
 	GOOS=linux GOARCH=amd64 $(MAKE) build
 	ssh $(HOST) 'mkdir -p ~/.local/bin ~/.config/systemd/user ~/.mayohr-auto-punch && chmod 700 ~/.mayohr-auto-punch'
 	scp $(BIN) $(HOST):.local/bin/mayohr-punch.new
-	scp init/systemd/mayohr-auto-punch.service init/systemd/mayohr-auto-punch.timer $(HOST):.config/systemd/user/
+	scp init/systemd/mayohr-auto-punch.service init/systemd/mayohr-auto-punch-morning.timer init/systemd/mayohr-auto-punch-evening.timer $(HOST):.config/systemd/user/
 	ssh $(HOST) 'mv ~/.local/bin/mayohr-punch.new ~/.local/bin/mayohr-punch && systemctl --user daemon-reload && ~/.local/bin/mayohr-punch version'
 
 clean:

@@ -21,7 +21,7 @@ A rewrite in Go. The environment variables are the same as in 1.x.
 * Retry the login and the punch (`-attempts`, `-retry-delay`, `-timeout`), and notify once with the last error.
 * `-dry-run` logs in and stops before the punch; `-ignore-holiday` punches on a holiday.
 * `mayohr-punch test-notify` sends a test message; `mayohr-punch install-browser` installs Chrome for Testing.
-* A systemd user service and timer (`init/systemd`) for 09:00 and 18:05 on weekdays, Taipei time.
+* A systemd user service and two timers (`init/systemd`) that punch in at a random time from 09:00 to 09:05 and out from 18:05 to 18:10 on weekdays, Taipei time.
 * The notification says whether it punched in or out, and from which host and version.
 * The login also handles an account whose multi-factor prompt opens on the code page, and a code page without the old submit button.
 * The TOTP code is made just before it is typed, so it cannot expire during the login; `otpauth://` URLs with other digits, periods or algorithms work.

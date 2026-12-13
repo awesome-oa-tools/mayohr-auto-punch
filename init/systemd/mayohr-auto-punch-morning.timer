@@ -1,0 +1,21 @@
+[Unit]
+Description=Punch in on weekdays, 09:00 to 09:05 Taipei time
+
+[Timer]
+Unit=mayohr-auto-punch.service
+OnCalendar=Mon..Fri 09:00 Asia/Taipei
+# A new random delay each day, between 0 and this. To change the window, run
+# 'systemctl --user edit mayohr-auto-punch-morning.timer' and set, for example:
+#   [Timer]
+#   OnCalendar=
+#   OnCalendar=Mon..Fri 09:18 Asia/Taipei
+#   RandomizedDelaySec=5min
+RandomizedDelaySec=5min
+# systemd otherwise delays a timer by up to a minute to batch wakeups.
+AccuracySec=1s
+# Persistent stays off: a run that a machine missed while it was off is not
+# caught up later, when it would punch at the wrong time.
+Persistent=false
+
+[Install]
+WantedBy=timers.target

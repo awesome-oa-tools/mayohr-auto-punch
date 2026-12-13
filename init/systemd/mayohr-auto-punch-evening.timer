@@ -1,0 +1,14 @@
+[Unit]
+Description=Punch out on weekdays, 18:05 to 18:10 Taipei time
+
+[Timer]
+Unit=mayohr-auto-punch.service
+OnCalendar=Mon..Fri 18:05 Asia/Taipei
+# A new random delay each day, between 0 and this. See the morning timer for
+# how to change the window.
+RandomizedDelaySec=5min
+AccuracySec=1s
+Persistent=false
+
+[Install]
+WantedBy=timers.target
