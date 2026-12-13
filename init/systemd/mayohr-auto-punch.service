@@ -1,0 +1,15 @@
+[Unit]
+Description=Punch in or out on Mayohr
+Documentation=https://github.com/awesome-oa-tools/mayohr-auto-punch
+After=network-online.target
+
+[Service]
+Type=oneshot
+# systemd's PATH has no ~/.local/bin, where a user install of rbw lives.
+Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
+# The settings come from ~/.mayohr-auto-punch/.env, which mayohr-punch reads
+# itself; the secrets come from rbw. The vault must be unlocked: after a
+# reboot, run 'rbw unlock' once.
+ExecStart=%h/.local/bin/mayohr-punch run
+# Three attempts of up to 3 minutes, with 30 seconds between them.
+TimeoutStartSec=15min

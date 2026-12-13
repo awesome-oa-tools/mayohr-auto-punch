@@ -1,0 +1,17 @@
+[Unit]
+Description=Punch in at 09:00 and out at 18:05 on weekdays (Taipei time)
+
+[Timer]
+OnCalendar=Mon..Fri 09:00 Asia/Taipei
+OnCalendar=Mon..Fri 18:05 Asia/Taipei
+# systemd otherwise delays a timer by up to a minute to batch wakeups.
+AccuracySec=1s
+# To punch at a less regular time, add a random delay, such as
+# RandomizedDelaySec=5min.
+#
+# Persistent stays off: after a machine was off at 09:00, a run that catches
+# up in the afternoon would punch out.
+Persistent=false
+
+[Install]
+WantedBy=timers.target

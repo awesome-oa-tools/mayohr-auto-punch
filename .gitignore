@@ -1,0 +1,18 @@
+# Build output
+/bin/
+/dist/
+
+# Settings and secrets
+.env
+.env.*
+!.env.example
+
+# Output of a run or of capture-requests
+/screenshots/
+captured-requests*.json
+
+# Editors and OS
+.idea/
+.vscode/
+*.swp
+.DS_Store
