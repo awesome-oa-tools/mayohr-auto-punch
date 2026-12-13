@@ -21,11 +21,13 @@ func fakeRBW(t *testing.T, unlocked bool, items map[string]string) string {
 	} else {
 		b.WriteString(`[ "$1" = unlocked ] && exit 1` + "\n")
 	}
-	b.WriteString(`if [ "$1" = get ]; then case "$2" in` + "\n")
+	// "get ITEM" or "get --field FIELD ITEM"; items holds "ITEM" for the
+	// password and "ITEM/FIELD" for a field.
+	b.WriteString(`if [ "$1" = get ]; then key=$2; [ "$2" = --field ] && key="$4/$3"; case "$key" in` + "\n")
 	for k, v := range items {
-		b.WriteString("  " + k + ") printf '%s\\n' '" + v + "'; exit 0;;\n")
+		b.WriteString("  '" + k + "') printf '%s\\n' '" + v + "'; exit 0;;\n")
 	}
-	b.WriteString(`  *) echo "couldn't find entry for '$2'" >&2; exit 1;;` + "\n")
+	b.WriteString(`  *) echo "couldn't find entry for '$key'" >&2; exit 1;;` + "\n")
 	b.WriteString("esac; fi\nexit 2\n")
 
 	path := filepath.Join(t.TempDir(), "rbw")
@@ -90,5 +92,30 @@ func TestNoRBW(t *testing.T) {
 	_, err := r.Get(context.Background(), "MS_PASSWORD", "ITEM")
 	if err == nil || !strings.Contains(err.Error(), "MS_PASSWORD is not set") {
 		t.Fatalf("got %v", err)
+	}
+}
+
+func TestGetField(t *testing.T) {
+	rbw := fakeRBW(t, true, map[string]string{
+		"MOXA - moxa.com":          "the-password",
+		"MOXA - moxa.com/username": "user@example.com",
+	})
+	r := &Resolver{LookupEnv: env(map[string]string{"MS_PASSWORD_RBW_ITEM": "MOXA - moxa.com"}), RBW: rbw}
+
+	item := r.Item("MS_PASSWORD", "MAYOHR_MS_PASSWORD")
+	if item != "MOXA - moxa.com" {
+		t.Fatalf("Item: %q", item)
+	}
+	user, err := r.GetField(context.Background(), "MS_USERNAME", item, "username")
+	if err != nil || user != "user@example.com" {
+		t.Fatalf("username: %q, %v", user, err)
+	}
+	pass, err := r.Get(context.Background(), "MS_PASSWORD", "MAYOHR_MS_PASSWORD")
+	if err != nil || pass != "the-password" {
+		t.Fatalf("password: %q, %v", pass, err)
+	}
+	_, err = r.GetField(context.Background(), "MS_USERNAME", "OTHER", "username")
+	if err == nil || !strings.Contains(err.Error(), `the username of the vault item "OTHER"`) {
+		t.Fatalf("missing: %v", err)
 	}
 }

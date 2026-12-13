@@ -56,7 +56,7 @@ vi ~/.mayohr-auto-punch/.env
 | Variable | Meaning |
 |---|---|
 | `MS_DOMAIN` | Company domain that the Mayohr login page asks for |
-| `MS_USERNAME` | Microsoft account, `user@example.com` |
+| `MS_USERNAME` | Microsoft account, `user@example.com`. When unset, the username of the vault item of `MS_PASSWORD` |
 | `MS_PASSWORD` | **Secret.** Microsoft password |
 | `MS_TOPT_SECRET` | **Secret.** TOTP secret: the `otpauth://` URL of the QR code, or the base32 secret |
 | `HEADLESS` | `true` unless `false` |
@@ -79,8 +79,16 @@ A secret that the environment does not set is read with `rbw get`:
 | `TEAMS_WEBHOOK_URL` | `MAYOHR_TEAMS_WEBHOOK_URL` (only when `TEAMS_ENABLED=true`) |
 
 `<VAR>_RBW_ITEM` names another item, for example
-`TEAMS_WEBHOOK_URL_RBW_ITEM=my-teams-webhook`. Put the value in the item's
+`TEAMS_WEBHOOK_URL_RBW_ITEM=my-teams-webhook`. The value is the item's
 password field. Values never appear in arguments, logs or error messages.
+
+A Bitwarden login item holds the account too: when `MS_USERNAME` is unset, it
+is the username of the item that `MS_PASSWORD` comes from. So one existing
+login item is enough:
+
+```bash
+MS_PASSWORD_RBW_ITEM="Company - example.com"   # username and password
+```
 
 `mayohr-punch` asks `rbw unlocked` before it reads anything, so a locked vault
 fails at once with `rbw is locked: run 'rbw unlock'` instead of waiting for a

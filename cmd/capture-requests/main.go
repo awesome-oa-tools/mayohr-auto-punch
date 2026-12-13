@@ -26,11 +26,11 @@ import (
 	"github.com/chromedp/cdproto/fetch"
 	"github.com/chromedp/chromedp"
 
+	"github.com/awesome-oa-tools/mayohr-auto-punch/v2/internal/app"
 	"github.com/awesome-oa-tools/mayohr-auto-punch/v2/internal/browser"
 	"github.com/awesome-oa-tools/mayohr-auto-punch/v2/internal/config"
 	"github.com/awesome-oa-tools/mayohr-auto-punch/v2/internal/secret"
 	"github.com/awesome-oa-tools/mayohr-auto-punch/v2/pkg/mayohr"
-	"github.com/awesome-oa-tools/mayohr-auto-punch/v2/pkg/totp"
 )
 
 type captured struct {
@@ -80,20 +80,9 @@ func run() int {
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Minute)
 	defer cancel()
 
-	secrets := &secret.Resolver{}
-	password, err := secrets.Get(ctx, config.MSPassword.Env, config.MSPassword.Item)
+	creds, err := (&app.App{Config: cfg, Secrets: &secret.Resolver{}}).Credentials(ctx)
 	if err != nil {
-		log.Error("讀取密碼失敗", "err", err)
-		return 1
-	}
-	rawKey, err := secrets.Get(ctx, config.MSTOTPSecret.Env, config.MSTOTPSecret.Item)
-	if err != nil {
-		log.Error("讀取 TOTP secret 失敗", "err", err)
-		return 1
-	}
-	key, err := totp.Parse(rawKey)
-	if err != nil {
-		log.Error("TOTP secret 無效", "err", err)
+		log.Error("讀取帳號失敗", "err", err)
 		return 1
 	}
 	chrome, err := browser.Find(cfg.ChromePath, browser.Dir())
@@ -106,9 +95,9 @@ func run() int {
 		Headless:      *headless,
 		ChromePath:    chrome,
 		Domain:        cfg.MSDomain,
-		Username:      cfg.MSUsername,
-		Password:      password,
-		TOTP:          key,
+		Username:      creds.Username,
+		Password:      creds.Password,
+		TOTP:          creds.TOTP,
 		ScreenshotDir: cfg.ScreenshotDir,
 		Logger:        log,
 	})

@@ -59,6 +59,7 @@ A secret that none of them sets is read from the vault with rbw:
   TEAMS_WEBHOOK_URL   vault item MAYOHR_TEAMS_WEBHOOK_URL
 
 <VAR>_RBW_ITEM names another item, such as MS_PASSWORD_RBW_ITEM=my-item.
+MS_USERNAME, when unset, is the username of the item of MS_PASSWORD.
 `
 
 func main() {

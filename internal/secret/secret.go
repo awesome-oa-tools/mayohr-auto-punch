@@ -34,18 +34,39 @@ type Resolver struct {
 	unlockErr error
 }
 
-// Get returns the value of the variable env. When the environment does not
-// set it, Get reads the vault item that <env>_RBW_ITEM names, or else item.
-func (r *Resolver) Get(ctx context.Context, env, item string) (string, error) {
-	lookup := r.LookupEnv
-	if lookup == nil {
-		lookup = os.LookupEnv
+// Item is the vault item of the variable env: the one that <env>_RBW_ITEM
+// names, or else def.
+func (r *Resolver) Item(env, def string) string {
+	if v, _ := r.lookup(env + "_RBW_ITEM"); v != "" {
+		return v
 	}
-	if v, _ := lookup(env); v != "" {
+	return def
+}
+
+func (r *Resolver) lookup(env string) (string, bool) {
+	if r.LookupEnv != nil {
+		return r.LookupEnv(env)
+	}
+	return os.LookupEnv(env)
+}
+
+// Get returns the value of the variable env. When the environment does not
+// set it, Get reads the password of the vault item that <env>_RBW_ITEM names,
+// or else of item.
+func (r *Resolver) Get(ctx context.Context, env, item string) (string, error) {
+	return r.GetField(ctx, env, item, "")
+}
+
+// GetField is Get for another field of the item, such as "username". An empty
+// field is the password.
+func (r *Resolver) GetField(ctx context.Context, env, item, field string) (string, error) {
+	if v, _ := r.lookup(env); v != "" {
 		return v, nil
 	}
-	if v, _ := lookup(env + "_RBW_ITEM"); v != "" {
-		item = v
+	item = r.Item(env, item)
+	what := fmt.Sprintf("the vault item %q", item)
+	if field != "" {
+		what = fmt.Sprintf("the %s of the vault item %q", field, item)
 	}
 
 	rbw := r.RBW
@@ -53,21 +74,25 @@ func (r *Resolver) Get(ctx context.Context, env, item string) (string, error) {
 		rbw = "rbw"
 	}
 	if _, err := exec.LookPath(rbw); err != nil {
-		return "", fmt.Errorf("%s is not set, and rbw is not installed to read the vault item %q", env, item)
+		return "", fmt.Errorf("%s is not set, and rbw is not installed to read %s", env, what)
 	}
 
 	r.once.Do(func() { r.unlockErr = r.checkUnlocked(ctx, rbw) })
 	if r.unlockErr != nil {
-		return "", fmt.Errorf("%s is not set, and rbw cannot read the vault item %q: %w", env, item, r.unlockErr)
+		return "", fmt.Errorf("%s is not set, and rbw cannot read %s: %w", env, what, r.unlockErr)
 	}
 
-	out, err := r.run(ctx, rbw, "get", item)
+	args := []string{"get"}
+	if field != "" {
+		args = append(args, "--field", field)
+	}
+	out, err := r.run(ctx, rbw, append(args, item)...)
 	if err != nil {
-		return "", fmt.Errorf("%s is not set, and rbw cannot read the vault item %q: %w", env, item, err)
+		return "", fmt.Errorf("%s is not set, and rbw cannot read %s: %w", env, what, err)
 	}
 	v := strings.TrimRight(string(out), "\r\n")
 	if v == "" {
-		return "", fmt.Errorf("%s is not set, and the vault item %q is empty", env, item)
+		return "", fmt.Errorf("%s is not set, and %s is empty", env, what)
 	}
 	return v, nil
 }

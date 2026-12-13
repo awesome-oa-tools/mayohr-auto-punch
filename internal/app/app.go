@@ -142,7 +142,7 @@ func (a *App) Run(ctx context.Context, opts Options) error {
 		}
 	}
 
-	creds, err := a.credentials(ctx)
+	creds, err := a.Credentials(ctx)
 	if err != nil {
 		a.Log.Error("設定不完整", "err", err)
 		a.send(ctx, n, notify.Message{Level: notify.Error, Title: kind.String() + "打卡失敗：設定不完整", Detail: err.Error()})
@@ -187,32 +187,43 @@ func (a *App) Run(ctx context.Context, opts Options) error {
 	return lastErr
 }
 
-type credentials struct {
-	password string
-	key      *totp.Key
+// Credentials are what the login needs.
+type Credentials struct {
+	Username string
+	Password string
+	TOTP     *totp.Key
 }
 
-func (a *App) credentials(ctx context.Context) (credentials, error) {
-	if a.Config.MSUsername == "" {
-		return credentials{}, errors.New("MS_USERNAME is not set")
+// Credentials reads the account. MS_USERNAME, when it is not set, is the
+// username of the vault item that MS_PASSWORD comes from: a login item of
+// Bitwarden holds both.
+func (a *App) Credentials(ctx context.Context) (Credentials, error) {
+	username := a.Config.MSUsername
+	if username == "" {
+		item := a.Secrets.Item(config.MSPassword.Env, config.MSPassword.Item)
+		var err error
+		username, err = a.Secrets.GetField(ctx, "MS_USERNAME", item, "username")
+		if err != nil {
+			return Credentials{}, err
+		}
 	}
 	password, err := a.Secrets.Get(ctx, config.MSPassword.Env, config.MSPassword.Item)
 	if err != nil {
-		return credentials{}, err
+		return Credentials{}, err
 	}
 	secret, err := a.Secrets.Get(ctx, config.MSTOTPSecret.Env, config.MSTOTPSecret.Item)
 	if err != nil {
-		return credentials{}, err
+		return Credentials{}, err
 	}
 	key, err := totp.Parse(secret)
 	if err != nil {
-		return credentials{}, fmt.Errorf("%s: %w", config.MSTOTPSecret.Env, err)
+		return Credentials{}, fmt.Errorf("%s: %w", config.MSTOTPSecret.Env, err)
 	}
-	return credentials{password: password, key: key}, nil
+	return Credentials{Username: username, Password: password, TOTP: key}, nil
 }
 
 // attempt logs in and punches once. It returns how it punched.
-func (a *App) attempt(ctx context.Context, creds credentials, kind mayohr.Kind, opts Options) (string, error) {
+func (a *App) attempt(ctx context.Context, creds Credentials, kind mayohr.Kind, opts Options) (string, error) {
 	if opts.AttemptTimeout > 0 {
 		var cancel context.CancelFunc
 		ctx, cancel = context.WithTimeout(ctx, opts.AttemptTimeout)
@@ -223,9 +234,9 @@ func (a *App) attempt(ctx context.Context, creds credentials, kind mayohr.Kind, 
 		Headless:      a.Config.Headless,
 		ChromePath:    a.ChromePath,
 		Domain:        a.Config.MSDomain,
-		Username:      a.Config.MSUsername,
-		Password:      creds.password,
-		TOTP:          creds.key,
+		Username:      creds.Username,
+		Password:      creds.Password,
+		TOTP:          creds.TOTP,
 		ScreenshotDir: a.Config.ScreenshotDir,
 		Logger:        a.Log,
 	})

@@ -16,6 +16,7 @@ A rewrite in Go. The environment variables are the same as in 1.x.
 ### Features
 
 * Read `MS_PASSWORD`, `MS_TOPT_SECRET`, `TELEGRAM_BOT_TOKEN` and `TEAMS_WEBHOOK_URL` from a Bitwarden/Vaultwarden vault with rbw when the environment does not set them.
+* When `MS_USERNAME` is unset, take it from the username of the vault item that `MS_PASSWORD` comes from, so one Bitwarden login item holds the account.
 * Notify a Microsoft Teams channel through a Workflows webhook (`TEAMS_ENABLED`, `TEAMS_WEBHOOK_URL`).
 * Retry the login and the punch (`-attempts`, `-retry-delay`, `-timeout`), and notify once with the last error.
 * `-dry-run` logs in and stops before the punch; `-ignore-holiday` punches on a holiday.
