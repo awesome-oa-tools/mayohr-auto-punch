@@ -161,7 +161,7 @@ in the environment or in the mounted `.env`:
 ```bash
 docker run --rm \
   -v $HOME/.mayohr-auto-punch:/home/mayohr/.mayohr-auto-punch \
-  justintw/mayohr-auto-punch:latest
+  justintw/mayohr-auto-punch:2
 ```
 
 To keep the secrets in the vault, read them on the host and pass them by name,
@@ -171,7 +171,7 @@ so that their values are in no command line:
 MS_PASSWORD=$(rbw get MAYOHR_MS_PASSWORD) MS_TOPT_SECRET=$(rbw get MAYOHR_MS_TOTP_SECRET) \
   docker run --rm -e MS_PASSWORD -e MS_TOPT_SECRET \
   -v $HOME/.mayohr-auto-punch:/home/mayohr/.mayohr-auto-punch \
-  justintw/mayohr-auto-punch:latest
+  justintw/mayohr-auto-punch:2
 ```
 
 The container runs as uid 1000. Screenshots go to the mounted directory.
@@ -253,4 +253,6 @@ The browser tests run the whole login against local pages that copy the
 selectors of Mayohr and Microsoft; no test logs in to the real site.
 
 Release: add a section to `CHANGELOG.md`, then push a tag such as `v2.0.1`. The
-workflow publishes the binaries and the image (`2.0.1`, `2.0`, `2`, `latest`).
+workflow publishes the binaries and the image (`2.0.1`, `2.0`, `2`). It never
+moves the image's `latest` or GitHub's latest release: those stay on 1.x, which
+the Lambda deployments update from.

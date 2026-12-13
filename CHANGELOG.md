@@ -8,7 +8,7 @@ A rewrite in Go. The environment variables are the same as in 1.x.
 
 * The npm package is no longer published. Version 2 is a binary (`go install`, a GitHub release or the Docker image); `npx mayohr-auto-punch` keeps running 1.2.3.
 * AWS Lambda is no longer supported: the Lambda handler, the SSM parameters, the S3 screenshot upload (`SCREENSHOT_S3_BUCKET`) and the CloudFormation templates are removed.
-* The Docker image runs the Go binary on Debian with Chromium, as the user `mayohr`. Mount the settings at `/home/mayohr/.mayohr-auto-punch` instead of `/home/pptruser/.mayohr-auto-punch`. The image has no Lambda runtime.
+* The Docker image runs the Go binary on Debian with Chromium, as the user `mayohr`. Mount the settings at `/home/mayohr/.mayohr-auto-punch` instead of `/home/pptruser/.mayohr-auto-punch`. The image has no Lambda runtime, so it is tagged `2.0.0`, `2.0` and `2` but not `latest`, which stays on 1.x.
 * `HEADLESS` is `true` when it is unset.
 * A failed punch exits with status 1, so systemd and cron see the failure.
 * Screenshots go to `~/.mayohr-auto-punch/screenshots` by default, instead of `./screenshots`, and are removed after 30 days.
